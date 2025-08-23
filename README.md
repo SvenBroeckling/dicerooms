@@ -71,6 +71,14 @@ You can override the listen address inside the container too:
 docker run --rm -e ROOMS_LISTEN_ADDR=0.0.0.0:9000 -p 9000:9000 dicerooms:local
 ```
 
+## Docker Hub
+
+The image is available on Docker Hub:
+
+```bash
+docker run -p 8000:8000 sbroeckling/dicerooms:latest
+```
+
 ## Run with docker-compose (includes Redis)
 
 A minimal compose file is included to run the web app alongside Redis.
