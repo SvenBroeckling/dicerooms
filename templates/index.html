@@ -2,15 +2,54 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
   <title>DiceRooms</title>
+  <meta name="description" content="Create a room to roll dice with your friends and see results instantly.">
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-<h1>Dice rooms</h1>
-<form action="">
+<body class="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-800 text-slate-100">
+  <header class="py-6">
+    <div class="max-w-5xl mx-auto px-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="h-9 w-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold">🎲</div>
+          <span class="text-xl font-semibold tracking-tight">DiceRooms</span>
+        </div>
+      </div>
+    </div>
+  </header>
 
-</form>
+  <main>
+    <section class="relative">
+      <div class="absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(99,102,241,0.25),transparent)]"></div>
+      <div class="max-w-5xl mx-auto px-4 py-20 text-center">
+        <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white">
+          Roll dice together, see results instantly
+        </h1>
+        <p class="mt-6 text-lg sm:text-xl text-slate-300 max-w-3xl mx-auto">
+          Create a room where you and your friends can roll dice and immediately see everyone's rolls in real time. Simple, fast, and fun.
+        </p>
+        <div class="mt-10 flex items-center justify-center">
+          <form action="/rooms" method="post">
+            <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 active:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 text-white px-6 py-3 text-lg font-semibold shadow-lg shadow-indigo-900/30 transition-colors">
+              create room
+            </button>
+          </form>
+        </div>
+        <p class="mt-4 text-sm text-slate-400">No signup required.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="py-10">
+    <div class="max-w-5xl mx-auto px-4 text-center text-slate-500 text-sm">
+      © <span id="year"></span> DiceRooms
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
 </body>
 </html>
