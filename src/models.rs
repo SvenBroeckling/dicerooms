@@ -3,6 +3,7 @@ use serde::{Serialize, Deserialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tokio::sync::{broadcast, Mutex};
+use tokio::time::{sleep, timeout, Duration, Instant};
 use uuid::Uuid;
 use redis::AsyncCommands;
 
@@ -47,23 +48,55 @@ pub struct ModelController {
 impl ModelController {
     pub async fn new() -> Result<Self, crate::Error> {
         let redis_url = std::env::var("ROOMS_REDIS_URL").or_else(|_| std::env::var("REDIS_URL"));
-        let redis_client = match redis_url {
+        let mut redis_client: Option<redis::Client> = None;
+
+        match redis_url {
             Ok(url) => {
                 println!("[startup][redis] Redis URL detected: {}", url);
                 match redis::Client::open(url) {
                     Ok(c) => {
-                        println!("[startup][redis] Redis client created successfully.");
-                        Some(c)
+                        println!("[startup][redis] Redis client created. Probing availability (up to 30s)...");
+                        let start = Instant::now();
+
+                        loop {
+                            let remaining = Duration::from_secs(30).saturating_sub(start.elapsed());
+                            if remaining.is_zero() {
+                                eprintln!("[startup][redis] Redis not reachable within 30s. Continuing without Redis.");
+                                break;
+                            }
+
+                            let attempt_timeout = remaining.min(Duration::from_secs(2));
+                            match timeout(attempt_timeout, c.get_tokio_connection()).await {
+                                Ok(Ok(mut conn)) => {
+                                    let ping_res: redis::RedisResult<String> = redis::cmd("PING").query_async(&mut conn).await;
+                                    match ping_res {
+                                        Ok(p) => {
+                                            println!("[startup][redis] Connected to Redis (PING={}).", p);
+                                            redis_client = Some(c.clone());
+                                            break;
+                                        }
+                                        Err(e) => {
+                                            eprintln!("[startup][redis] Connected but PING failed: {}. Retrying...", e);
+                                        }
+                                    }
+                                }
+                                Ok(Err(e)) => {
+                                    eprintln!("[startup][redis] Connection attempt failed: {}. Retrying...", e);
+                                }
+                                Err(_) => {
+                                    eprintln!("[startup][redis] Connection attempt timed out. Retrying...");
+                                }
+                            }
+                            sleep(Duration::from_millis(500)).await;
+                        }
                     }
                     Err(e) => {
                         eprintln!("[startup][redis] Failed to create Redis client: {}", e);
-                        None
                     }
                 }
             }
             Err(_) => {
                 println!("[startup][redis] No Redis URL configured. Running without Redis persistence.");
-                None
             }
         };
 
@@ -74,9 +107,13 @@ impl ModelController {
             redis_client,
         };
 
-        println!("[startup][redis] Attempting to restore state from Redis (if configured)...");
-        mc.restore_from_redis().await;
-        println!("[startup][redis] Restore phase completed.");
+        if mc.redis_client.is_some() {
+            println!("[startup][redis] Attempting to restore state from Redis...");
+            mc.restore_from_redis().await;
+            println!("[startup][redis] Restore phase completed.");
+        } else {
+            println!("[startup][redis] Redis disabled; skipping restore.");
+        }
         Ok(mc)
     }
 }
