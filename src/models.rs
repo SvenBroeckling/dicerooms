@@ -46,13 +46,26 @@ pub struct ModelController {
 
 impl ModelController {
     pub async fn new() -> Result<Self, crate::Error> {
-        let redis_client = std::env::var("ROOMS_REDIS_URL")
-            .or_else(|_| std::env::var("REDIS_URL"))
-            .ok()
-            .and_then(|url| match redis::Client::open(url) {
-                Ok(c) => Some(c),
-                Err(_) => None,
-            });
+        let redis_url = std::env::var("ROOMS_REDIS_URL").or_else(|_| std::env::var("REDIS_URL"));
+        let redis_client = match redis_url {
+            Ok(url) => {
+                println!("[startup][redis] Redis URL detected: {}", url);
+                match redis::Client::open(url) {
+                    Ok(c) => {
+                        println!("[startup][redis] Redis client created successfully.");
+                        Some(c)
+                    }
+                    Err(e) => {
+                        eprintln!("[startup][redis] Failed to create Redis client: {}", e);
+                        None
+                    }
+                }
+            }
+            Err(_) => {
+                println!("[startup][redis] No Redis URL configured. Running without Redis persistence.");
+                None
+            }
+        };
 
         let mc = Self {
             room_store: Arc::default(),
@@ -61,7 +74,9 @@ impl ModelController {
             redis_client,
         };
 
+        println!("[startup][redis] Attempting to restore state from Redis (if configured)...");
         mc.restore_from_redis().await;
+        println!("[startup][redis] Restore phase completed.");
         Ok(mc)
     }
 }
@@ -74,20 +89,36 @@ impl ModelController {
     {
         let client = match &self.redis_client {
             Some(c) => c.clone(),
-            None => return None,
+            None => {
+                println!("[redis] Skipping operation: Redis not configured.");
+                return None;
+            }
         };
+        println!("[redis] Obtaining Redis connection (tokio)...");
         match client.get_tokio_connection().await {
-            Ok(conn) => Some(f(conn).await),
-            Err(_) => None,
+            Ok(conn) => {
+                println!("[redis] Connection acquired.");
+                Some(f(conn).await)
+            }
+            Err(e) => {
+                eprintln!("[redis] Failed to get Redis connection: {}", e);
+                None
+            }
         }
     }
 
     async fn persist_rooms_add(&self, hash: &str) {
         let key = "rooms:hashes";
         let hash = hash.to_string();
+        println!("[redis] Adding room hash to set {}: {}", key, hash);
         let _ = self
             .with_redis_conn(|mut conn| async move {
-                let _: redis::RedisResult<i32> = conn.sadd(key, hash).await;
+                let res: redis::RedisResult<i32> = conn.sadd(key, hash).await;
+                if let Err(e) = res {
+                    eprintln!("[redis] Error SADD rooms: {}", e);
+                } else {
+                    println!("[redis] SADD ok.");
+                }
             })
             .await;
     }
@@ -95,9 +126,15 @@ impl ModelController {
     async fn persist_rooms_remove(&self, hash: &str) {
         let key = "rooms:hashes";
         let hash = hash.to_string();
+        println!("[redis] Removing room hash from set {}: {}", key, hash);
         let _ = self
             .with_redis_conn(|mut conn| async move {
-                let _: redis::RedisResult<i32> = conn.srem(key, hash).await;
+                let res: redis::RedisResult<i32> = conn.srem(key, hash).await;
+                if let Err(e) = res {
+                    eprintln!("[redis] Error SREM rooms: {}", e);
+                } else {
+                    println!("[redis] SREM ok.");
+                }
             })
             .await;
     }
@@ -111,21 +148,50 @@ impl ModelController {
             let key = format!("roomstate:{}", hash);
             let json = match serde_json::to_string(&state) {
                 Ok(s) => s,
-                Err(_) => return,
+                Err(e) => {
+                    eprintln!("[redis] Failed to serialize room state for {}: {}", hash, e);
+                    return;
+                }
             };
+            println!("[redis] Persisting room state to key {}", key);
             let _ = self
                 .with_redis_conn(|mut conn| async move {
-                    let _: redis::RedisResult<()> = conn.set(key, json).await;
+                    let res: redis::RedisResult<()> = conn.set(key, json).await;
+                    if let Err(e) = res {
+                        eprintln!("[redis] Error SET roomstate: {}", e);
+                    } else {
+                        println!("[redis] SET ok.");
+                    }
                 })
                 .await;
+        } else {
+            println!("[redis] No state snapshot found for {}, skipping persist.", hash);
         }
     }
 
     async fn restore_from_redis(&self) {
-        let Some(client) = &self.redis_client else { return; };
+        let Some(client) = &self.redis_client else { 
+            println!("[startup][redis] Redis not configured, skipping restore.");
+            return; 
+        };
+        println!("[startup][redis] Loading room hashes from Redis set rooms:hashes ...");
         let hashes: Vec<String> = match client.get_tokio_connection().await {
-            Ok(mut conn) => conn.smembers::<_, Vec<String>>("rooms:hashes").await.unwrap_or_else(|_| Vec::new()),
-            Err(_) => Vec::new(),
+            Ok(mut conn) => {
+                match conn.smembers::<_, Vec<String>>("rooms:hashes").await {
+                    Ok(v) => {
+                        println!("[startup][redis] Found {} room(s) in Redis.", v.len());
+                        v
+                    }
+                    Err(e) => {
+                        eprintln!("[startup][redis] Failed to read rooms:hashes: {}", e);
+                        Vec::new()
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("[startup][redis] Could not obtain connection to fetch rooms: {}", e);
+                Vec::new()
+            }
         };
 
         {
@@ -144,12 +210,19 @@ impl ModelController {
 
         for h in &hashes {
             let key = format!("roomstate:{}", h);
+            println!("[startup][redis] Restoring state for room {} from key {}", h, key);
             let data: Option<String> = match client.get_tokio_connection().await {
                 Ok(mut conn) => match conn.get::<_, String>(key).await {
                     Ok(s) => Some(s),
-                    Err(_) => None,
+                    Err(e) => {
+                        eprintln!("[startup][redis] Failed to GET {}: {}", h, e);
+                        None
+                    },
                 },
-                Err(_) => None,
+                Err(e) => {
+                    eprintln!("[startup][redis] Could not obtain connection to fetch room {}: {}", h, e);
+                    None
+                },
             };
             if let Some(s) = data {
                 if let Ok(mut st) = serde_json::from_str::<RoomState>(&s) {
@@ -161,10 +234,14 @@ impl ModelController {
                     }
                     let mut guard = self.state.lock().await;
                     guard.insert(h.clone(), st);
+                    println!("[startup][redis] Restored state for room {}.", h);
+                } else {
+                    eprintln!("[startup][redis] Failed to parse stored state for room {}.", h);
                 }
             } else {
                 let mut guard = self.state.lock().await;
                 guard.entry(h.clone()).or_insert_with(RoomState::default);
+                println!("[startup][redis] No stored state for {}, initialized default.", h);
             }
         }
     }
@@ -222,8 +299,14 @@ impl ModelController {
         let rhash = room.hash.clone();
         self.persist_rooms_remove(&rhash).await;
         let del_key = format!("roomstate:{}", &rhash);
+        println!("[redis] Deleting key {} due to room deletion", del_key);
         self.with_redis_conn(|mut conn| async move {
-            let _ : redis::RedisResult<i32> = redis::Cmd::del(&[del_key]).query_async(&mut conn).await;
+            let res: redis::RedisResult<i32> = redis::Cmd::del(&[del_key]).query_async(&mut conn).await;
+            if let Err(e) = res {
+                eprintln!("[redis] Error DEL roomstate: {}", e);
+            } else {
+                println!("[redis] DEL ok.");
+            }
             0
         }).await;
         Ok(room)
