@@ -20,6 +20,12 @@ RUN cargo build --release --locked
 FROM debian:bookworm-slim AS runtime
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    htop \
+    strace \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd -m -u 10001 appuser
 
 COPY --from=builder /app/target/release/rooms /app/rooms
