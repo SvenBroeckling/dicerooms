@@ -38,8 +38,26 @@ async fn main() -> Result<()> {
         .nest_service("/static", get_service(ServeDir::new("./static")));
 
 
-    let addr = dotenv::var("ROOMS_LISTEN_ADDR").unwrap_or("0.0.0.0:8000".to_string());
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    // Determine listen address, trimming common mistakes (like quotes/spaces in .env files)
+    let addr_env = std::env::var("ROOMS_LISTEN_ADDR").ok();
+    let addr = addr_env
+        .as_deref()
+        .map(|s| s.trim().trim_matches('"').to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "0.0.0.0:8000".to_string());
+
+    // Try to bind to the configured address; on failure, fall back to the default and log
+    let listener = match tokio::net::TcpListener::bind(&addr).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!(
+                "Failed to bind to ROOMS_LISTEN_ADDR='{}' ({:?}). Falling back to 0.0.0.0:8000",
+                addr, e
+            );
+            tokio::net::TcpListener::bind("0.0.0.0:8000").await.expect("failed to bind fallback address")
+        }
+    };
+
+    axum::serve(listener, app).await.expect("server error");
     Ok(())
 }
