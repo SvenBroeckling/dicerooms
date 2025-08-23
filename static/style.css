@@ -12,3 +12,10 @@
 .animate-fade-in-up {
     animation: fadeInUp 300ms ease-out;
 }
+
+/* Glowing outline for exploded dice */
+.dice-exploded {
+    box-shadow: 0 0 6px 2px rgba(250, 204, 21, 0.75), 0 0 16px 6px rgba(250, 204, 21, 0.35);
+    outline: 2px solid #facc15; /* amber-400 */
+    outline-offset: -2px;
+}

@@ -8,6 +8,7 @@
     const history = document.getElementById('history');
     const playersList = document.getElementById('players');
     const rollBtn = document.getElementById('rollBtn');
+    const explodingSwitch = document.getElementById('explodingSwitch');
     const roomNameInput = document.getElementById('roomName');
     const playerNameInput = document.getElementById('playerName');
     const playerColorInput = document.getElementById('playerColor');
@@ -156,12 +157,20 @@
         resultsRow.className = 'flex flex-wrap gap-2 items-center';
 
         if (data.results && data.results.length) {
-            data.results.forEach(r => {
+            const sorted = data.results.slice().sort((a, b) => {
+                const ar = typeof a.roll === 'number' ? a.roll : parseFloat(a.roll) || 0;
+                const br = typeof b.roll === 'number' ? b.roll : parseFloat(b.roll) || 0;
+                return br - ar; // largest first
+            });
+            sorted.forEach(r => {
                 const sides = r.sides || parseInt(String(r.die).slice(1)) || 6;
                 const p = data.player_id ? players.get(data.player_id) : null;
                 const {wrap, el} = dieShapeFor(sides, p);
                 const bg = p ? p.color : '#cbd5e1';
                 el.textContent = r.roll;
+                if (r.exploded) {
+                    el.classList.add('dice-exploded');
+                }
                 wrap.style.color = bg; // currentColor drives background
                 el.style.color = bestContrastTextColor(bg);
                 resultsRow.appendChild(wrap);
@@ -198,7 +207,7 @@
             await fetch(`/rooms/${encodeURIComponent(roomHash)}/rolls`, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({dice: queue.slice(), player_id: currentPlayerId || undefined})
+                body: JSON.stringify({dice: queue.slice(), player_id: currentPlayerId || undefined, exploding: !!(explodingSwitch && explodingSwitch.checked)})
             });
             renderQueue();
             updateRollBtn();

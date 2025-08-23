@@ -20,6 +20,8 @@ struct AppState {
 struct RollRequest {
     dice: Vec<String>,
     player_id: Option<String>,
+    #[serde(default)]
+    exploding: bool,
 }
 
 #[derive(Deserialize)]
@@ -78,31 +80,52 @@ async fn post_rolls(
     // Acquire broadcaster before any blocking/compute to avoid holding non-Send across await
     let tx = app.mc.broadcaster_for(&hash).await;
 
-    let (results, dice_copy, player_copy) = {
+    let (results, dice_copy, player_copy, exploding_copy) = {
         let mut rng = rand::thread_rng();
         let mut results = Vec::new();
         for d in payload.dice.iter() {
             if let Some(stripped) = d.strip_prefix('d') {
                 if let Ok(sides) = stripped.parse::<u32>() {
-                    let roll = if sides > 0 { rng.gen_range(1..=sides) } else { 0 };
-                    results.push(json!({"die": d, "sides": sides, "roll": roll}));
+                    let mut total: u32 = 0;
+                    let mut parts: Vec<u32> = Vec::new();
+                    let mut exploded_any = false;
+                    if sides > 0 {
+                        loop {
+                            let r = rng.gen_range(1..=sides);
+                            total += r;
+                            parts.push(r);
+                            if payload.exploding && r == sides {
+                                exploded_any = true;
+                                continue; // roll again
+                            }
+                            break;
+                        }
+                    }
+                    results.push(json!({
+                        "die": d,
+                        "sides": sides,
+                        "roll": total,
+                        "exploded": exploded_any,
+                        "parts": parts,
+                    }));
                     continue;
                 }
             }
             // Unknown die, skip
         }
-        (results, payload.dice.clone(), payload.player_id.clone())
+        (results, payload.dice.clone(), payload.player_id.clone(), payload.exploding)
     };
 
     app.mc
-        .add_dice_roll(&hash, DiceRoll { player_id: player_copy.clone(), dice: dice_copy.clone(), results: results.clone() })
+        .add_dice_roll(&hash, DiceRoll { player_id: player_copy.clone(), dice: dice_copy.clone(), results: results.clone(), exploding: Some(exploding_copy) })
         .await;
 
     let message = json!({
         "type": "rolls",
         "player_id": player_copy,
         "dice": dice_copy,
-        "results": results
+        "results": results,
+        "exploding": exploding_copy
     })
     .to_string();
 

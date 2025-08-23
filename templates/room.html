@@ -77,10 +77,16 @@
     </div>
 
     <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
-      <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center justify-between mb-3 gap-3">
         <h2 class="text-lg font-semibold">Dice to roll</h2>
-        <button id="rollBtn" class="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">Roll
-        </button>
+        <div class="flex items-center gap-3">
+          <label class="inline-flex items-center gap-2 text-sm text-slate-300 select-none">
+            <input id="explodingSwitch" type="checkbox" class="h-4 w-4 rounded border-slate-600 bg-slate-800">
+            <span>Exploding dice</span>
+          </label>
+          <button id="rollBtn" class="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">Roll
+          </button>
+        </div>
       </div>
       <div id="toRoll" class="flex flex-wrap gap-2 min-h-10"></div>
       <p class="mt-2 text-sm text-slate-400">Click a die in this panel to remove it before rolling.</p>

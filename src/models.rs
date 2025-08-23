@@ -17,6 +17,8 @@ pub struct DiceRoll {
     pub player_id: Option<String>,
     pub dice: Vec<String>,
     pub results: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub exploding: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
