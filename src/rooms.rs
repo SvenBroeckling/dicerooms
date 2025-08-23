@@ -187,7 +187,6 @@ async fn handle_socket(socket: WebSocket, mc: ModelController, hash: String, pid
 
     let player_id = pid.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
-    // Ensure player exists; if not, assign random name/color
     let mut you_name;
     let mut you_color;
     {
@@ -209,7 +208,6 @@ async fn handle_socket(socket: WebSocket, mc: ModelController, hash: String, pid
 
     let _ = tx.send(json!({"type":"presence","id": player_id.clone(), "online": true}).to_string());
 
-    // Send initial state to this client
     let players: Vec<PlayerInfo> = mc.players(&hash).await;
     let rolls = mc.dice_rolls(&hash).await;
     let room_name = mc.room_name(&hash).await;
@@ -223,7 +221,6 @@ async fn handle_socket(socket: WebSocket, mc: ModelController, hash: String, pid
     .to_string();
     let _ = sender.send(Message::Text(initial.into())).await;
 
-    // Forward broadcast messages
     let forward = tokio::spawn(async move {
         loop {
             match rx.recv().await {
@@ -237,7 +234,6 @@ async fn handle_socket(socket: WebSocket, mc: ModelController, hash: String, pid
         }
     });
 
-    // Drain incoming
     while let Some(msg) = receiver.next().await {
         match msg {
             Ok(Message::Close(_)) => break,

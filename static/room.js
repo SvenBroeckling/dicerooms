@@ -83,7 +83,7 @@
         renderPlayers();
     }
 
-    function dieShapeFor(sides) {
+    function dieShapeFor(sides, player) {
         const wrap = document.createElement('div');
         const el = document.createElement('div');
         const size = 44;
@@ -94,17 +94,26 @@
         el.style.justifyContent = 'center';
         el.style.fontWeight = '700';
         el.style.fontSize = '16px';
-        el.style.background = 'currentColor';
+        el.style.textAlign = 'center';
+        el.style.textShadow = '0 1px 2px rgba(0,0,0,0.6), 0 0 2px rgba(0,0,0,0.6)';
+        el.style.background = player.color;
         el.style.padding = '2px';
 
         const polyMap = {
+            // d4 → triangle
             4: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+            // d6 → square
             6: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)',
-            8: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
-            10: 'polygon(50% 0%, 80% 10%, 100% 35%, 100% 65%, 80% 90%, 50% 100%, 20% 90%, 0% 65%, 0% 35%, 20% 10%)',
+            // d8 → pentagon
+            8: 'polygon(50% 0%, 95% 35%, 77% 100%, 23% 100%, 5% 35%)',
+            // d10 → octagon
+            10: 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)',
+            // keep existing d12 shape as-is (not specified to change)
             12: 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)',
-            20: 'polygon(50% 0%, 61% 20%, 80% 20%, 68% 34%, 70% 55%, 50% 45%, 30% 55%, 32% 34%, 20% 20%, 39% 20%)',
-            100: 'polygon(0% 0%,100% 0%,100% 100%,0% 100%)', // use square
+            // d20 → decagon (use former 10-point shape)
+            20: 'polygon(50% 0%, 80% 10%, 100% 35%, 100% 65%, 80% 90%, 50% 100%, 20% 90%, 0% 65%, 0% 35%, 20% 10%)',
+            // d100 → octodecagon (18-gon)
+            100: 'polygon(50% 0%, 66% 5%, 79% 16%, 90% 29%, 95% 44%, 95% 56%, 90% 71%, 79% 84%, 66% 95%, 50% 100%, 34% 95%, 21% 84%, 10% 71%, 5% 56%, 5% 44%, 10% 29%, 21% 16%, 34% 5%)',
         };
         let cp = polyMap[sides] || polyMap[6];
         el.style.clipPath = cp;
@@ -149,8 +158,8 @@
         if (data.results && data.results.length) {
             data.results.forEach(r => {
                 const sides = r.sides || parseInt(String(r.die).slice(1)) || 6;
-                const {wrap, el} = dieShapeFor(sides);
                 const p = data.player_id ? players.get(data.player_id) : null;
+                const {wrap, el} = dieShapeFor(sides, p);
                 const bg = p ? p.color : '#cbd5e1';
                 el.textContent = r.roll;
                 wrap.style.color = bg; // currentColor drives background
@@ -160,9 +169,12 @@
         } else if (data.dice && data.dice.length) {
             data.dice.forEach(d => {
                 const sides = parseInt(String(d).slice(1)) || 6;
-                const {wrap, el} = dieShapeFor(sides);
+                const p = data.player_id ? players.get(data.player_id) : null;
+                const {wrap, el} = dieShapeFor(sides, p);
+                const bg = p ? p.color : currentPlayerColor;
                 el.textContent = '?';
-                wrap.style.color = '#64748b';
+                wrap.style.color = bg;
+                el.style.color = bestContrastTextColor(bg);
                 resultsRow.appendChild(wrap);
             });
         }
@@ -188,7 +200,6 @@
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({dice: queue.slice(), player_id: currentPlayerId || undefined})
             });
-            queue.length = 0;
             renderQueue();
             updateRollBtn();
         } catch (e) {

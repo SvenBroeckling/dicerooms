@@ -14,3 +14,4 @@ tower-http = { version = "0.6.6", features = ["fs"] }
 uuid = { version = "1.18.0", features = ["v4"] }
 rand = "0.8.5"
 futures-util = "0.3"
+redis = { version = "0.25.4", features = ["aio", "tokio-comp"] }
