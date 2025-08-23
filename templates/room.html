@@ -5,49 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dice Room</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
 <header class="py-4 border-b border-slate-800">
   <div class="max-w-6xl mx-auto px-4 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="h-8 w-8 rounded-lg bg-indigo-500 flex items-center justify-center">🎲</div>
-      <h1 class="text-xl font-semibold">DiceRooms</h1>
-    </div>
+    <a href="/">
+      <div class="flex items-center gap-3">
+        <div class="h-8 w-8 rounded-lg bg-indigo-500 flex items-center justify-center">🎲</div>
+        <h1 class="text-xl font-semibold">DiceRooms</h1>
+      </div>
+    </a>
     <div class="text-sm text-slate-400">Room: <span id="roomHash" class="font-mono"></span></div>
   </div>
 </header>
 
 <main class="max-w-6xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
   <section class="lg:col-span-3 space-y-6">
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
-        <label class="block text-sm text-slate-400 mb-2" for="roomName">Room name</label>
-        <div class="flex gap-2">
-          <input id="roomName" type="text" placeholder="Enter room name"
-                 class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          <button id="saveRoomName" class="px-3 py-2 rounded-md bg-indigo-600 hover:bg-indigo-500">save</button>
+    <details class="bg-slate-900/60 border border-slate-800 rounded-lg">
+      <summary class="cursor-pointer select-none px-4 py-3 text-sm text-slate-300 hover:text-white">Room and player
+        settings
+      </summary>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 pt-0">
+        <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+          <label class="block text-sm text-slate-400 mb-2" for="roomName">Room name</label>
+          <div class="flex gap-2">
+            <input id="roomName" type="text" placeholder="Enter room name"
+                   class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+            <button id="saveRoomName" class="px-3 py-2 rounded-md bg-indigo-600 hover:bg-indigo-500">save</button>
+          </div>
+        </div>
+        <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+          <label class="block text-sm text-slate-400 mb-2" for="playerName">Player name and color</label>
+          <div class="flex gap-2 items-center">
+            <input id="playerName" type="text" placeholder="Enter your name (or keep random)"
+                   class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+            <input id="playerColor" type="color" value="#88cc88"
+                   class="h-9 w-12 rounded border border-slate-700 bg-slate-900"/>
+            <button id="savePlayerName" class="px-3 py-2 rounded-md bg-indigo-600 hover:bg-indigo-500">save</button>
+          </div>
         </div>
       </div>
-      <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
-        <label class="block text-sm text-slate-400 mb-2" for="playerName">Player name</label>
-        <div class="flex gap-2">
-          <input id="playerName" type="text" placeholder="Enter your name"
-                 class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          <button id="savePlayerName" class="px-3 py-2 rounded-md bg-indigo-600 hover:bg-indigo-500">save</button>
-        </div>
-      </div>
-    </div>
+    </details>
 
     <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
       <h2 class="text-lg font-semibold mb-3">Select dice</h2>
       <div id="dicePicker" class="flex flex-wrap gap-2">
-        <button data-die="d4" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d4</button>
-        <button data-die="d6" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d6</button>
-        <button data-die="d8" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d8</button>
-        <button data-die="d10" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d10</button>
-        <button data-die="d12" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d12</button>
-        <button data-die="d20" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d20</button>
-        <button data-die="d100" class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d100</button>
+        <button data-die="d4"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d4
+        </button>
+        <button data-die="d6"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d6
+        </button>
+        <button data-die="d8"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d8
+        </button>
+        <button data-die="d10"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d10
+        </button>
+        <button data-die="d12"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d12
+        </button>
+        <button data-die="d20"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d20
+        </button>
+        <button data-die="d100"
+                class="die-btn px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">d100
+        </button>
       </div>
       <p class="mt-2 text-sm text-slate-400">Click a die multiple times to add several to the roll panel.</p>
     </div>
@@ -55,7 +79,8 @@
     <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-lg font-semibold">Dice to roll</h2>
-        <button id="rollBtn" class="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">Roll</button>
+        <button id="rollBtn" class="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">Roll
+        </button>
       </div>
       <div id="toRoll" class="flex flex-wrap gap-2 min-h-10"></div>
       <p class="mt-2 text-sm text-slate-400">Click a die in this panel to remove it before rolling.</p>
@@ -77,8 +102,8 @@
 </main>
 
 <script>
-  // Provide room hash from Tera context
-  window.ROOM_HASH = "{{ room_hash }}";
+    // Provide room hash from Tera context
+    window.ROOM_HASH = "{{ room_hash }}";
 </script>
 <script src="/static/room.js"></script>
 </body>
