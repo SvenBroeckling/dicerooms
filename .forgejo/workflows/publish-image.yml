@@ -27,5 +27,17 @@ jobs:
 
           echo "$REGISTRY_PASSWORD" | docker login "$registry_host" --username "$REGISTRY_USERNAME" --password-stdin
           docker build --pull --tag "$image:latest" --tag "$image:$GIT_COMMIT_HASH" .
+
+          # The server has to keep running (without Redis here), otherwise nothing is pushed.
+          container="$(docker run --detach "$image:$GIT_COMMIT_HASH")"
+          sleep 5
+          running="$(docker inspect --format '{{.State.Running}}' "$container")"
+          docker logs "$container"
+          docker rm --force "$container" >/dev/null
+          if [ "$running" != "true" ]; then
+            echo "The container stopped right after its start."
+            exit 1
+          fi
+
           docker push "$image:latest"
           docker push "$image:$GIT_COMMIT_HASH"
