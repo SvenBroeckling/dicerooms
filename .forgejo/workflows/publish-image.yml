@@ -26,6 +26,6 @@ jobs:
           image="${registry_host}/${IMAGE_NAME}"
 
           echo "$REGISTRY_PASSWORD" | docker login "$registry_host" --username "$REGISTRY_USERNAME" --password-stdin
-          docker build --tag "$image:latest" --tag "$image:$GIT_COMMIT_HASH" .
+          docker build --pull --tag "$image:latest" --tag "$image:$GIT_COMMIT_HASH" .
           docker push "$image:latest"
           docker push "$image:$GIT_COMMIT_HASH"
